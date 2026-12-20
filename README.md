@@ -41,7 +41,7 @@ Assessify Backend is an advanced assessment platform for classrooms, built for f
 - JWT Auth (SimpleJWT)
 - Djoser (user management)
 - drf-spectacular (OpenAPI docs)
-- Silk (profiling, dev optimization)
+- Silk (request profiling & query optimization)
 
 ---
 
@@ -127,8 +127,8 @@ We welcome PRs! To contribute:
 
 ## ⚡ Development Tips
 
-- **Silk profiling**: Silk is enabled in development (`DJANGO_DEBUG=True`).
-  - Access Silk dashboard at `/silk/` for request profiling & query optimization.
+- **Silk profiling**: Silk is enabled across environments and restricted to active admin/staff users already logged in via Django admin.
+  - Log in at the configured admin URL first, then access the Silk dashboard at `/silk/` for request profiling & query optimization.
   - See [Silk docs](https://github.com/jazzband/django-silk) for usage.
 - **drf-spectacular**: API schema at `/schema/`, Swagger at `/`, Redoc at `/redoc/`.
 - **Custom admin access**: Only staff can access `/admin/` (see `config/middleware.py`).

@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "base",
     "api",
+    "silk",
 ]
 
 MIDDLEWARE = [
@@ -60,6 +61,7 @@ MIDDLEWARE = [
     # "config.middleware.StaffOnlyAdminMiddleware",  # Custom middleware to restrict admin access
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "silk.middleware.SilkyMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -211,3 +213,70 @@ CORS_ALLOW_ALL_ORIGINS = True
 CORS_ALLOW_CREDENTIALS = True
 
 ADMIN_URL = env.str("DJANGO_ADMIN_URL", "admin/")
+
+
+def should_intercept_request(request):
+    """
+    Return True if the request should be profiled, False to ignore it.
+    """
+    from django.conf import settings
+
+    path = request.path_info
+    admin_slug = settings.ADMIN_URL.strip("/")
+
+    # Ignore paths that start with these patterns
+    ignore_patterns = [
+        "/admin/",
+        "/static/",
+        "/media/",
+        "/silk/",
+    ]
+    if admin_slug:
+        admin_prefix = f"/{admin_slug}/"
+        if admin_prefix not in ignore_patterns:
+            ignore_patterns.append(admin_prefix)
+    if (
+        settings.STATIC_URL
+        and settings.STATIC_URL.startswith("/")
+        and settings.STATIC_URL != "/"
+    ):
+        static_prefix = (
+            settings.STATIC_URL
+            if settings.STATIC_URL.endswith("/")
+            else f"{settings.STATIC_URL}/"
+        )
+        if static_prefix not in ignore_patterns:
+            ignore_patterns.append(static_prefix)
+
+    # Ignore specific files
+    ignore_files = [
+        "/favicon.ico",
+        "/robots.txt",
+    ]
+
+    if path == "/silk" or (admin_slug and path == f"/{admin_slug}"):
+        return False
+
+    # Check if path starts with any ignore pattern
+    for pattern in ignore_patterns:
+        if path.startswith(pattern):
+            return False
+
+    # Check if path matches any ignore file
+    if path in ignore_files:
+        return False
+
+    return True
+
+
+def silk_permissions(user):
+    """Allow Silk access only to active staff/admin users authenticated via session."""
+    return bool(user and user.is_authenticated and user.is_active and user.is_staff)
+
+
+# Require an already-authenticated admin session instead of redirecting to LOGIN_URL
+# (which would fail on missing /accounts/login/ or expose the secret ADMIN_URL).
+SILKY_AUTHENTICATION = False
+SILKY_AUTHORISATION = True
+SILKY_PERMISSIONS = silk_permissions
+SILKY_INTERCEPT_FUNC = should_intercept_request
